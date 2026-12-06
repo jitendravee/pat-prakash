@@ -1,0 +1,134 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model State {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  nameHi    String
+  code      String   @unique
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  ashrams Ashram[]
+  users   User[]
+}
+
+model Ashram {
+  id        String   @id @default(cuid())
+  name      String
+  nameHi    String
+  city      String
+  address   String
+  stateId   String
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  state   State       @relation(fields: [stateId], references: [id])
+  users   User[]
+  entries PathEntry[]
+
+  @@index([stateId])
+}
+
+model User {
+  id           String    @id @default(cuid())
+  username     String    @unique
+  fullName     String
+  phone        String
+  passwordHash String
+  role         String    // "SUPER_ADMIN" | "STATE_ADMIN" | "ASHRAM_ADMIN" | "OPERATOR"
+  stateId      String?
+  ashramId     String?
+  createdById  String?
+  isActive     Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  state          State?      @relation(fields: [stateId], references: [id])
+  ashram         Ashram?     @relation(fields: [ashramId], references: [id])
+  createdBy      User?       @relation("UserCreator", fields: [createdById], references: [id])
+  createdUsers   User[]      @relation("UserCreator")
+  createdEvents  PathEvent[] @relation("EventCreator")
+  createdEntries PathEntry[] @relation("EntryCreator")
+  updatedEntries PathEntry[] @relation("EntryUpdater")
+
+  @@index([role])
+  @@index([stateId])
+  @@index([ashramId])
+}
+
+model PathEvent {
+  id                  String   @id @default(cuid())
+  title               String
+  titleHi             String
+  description         String?
+  startTime           DateTime
+  endTime             DateTime
+  slotDurationMinutes Int      @default(30)
+  maxPerSlot          Int      @default(1)
+  timeZone            String   @default("Asia/Kolkata")
+  status              String   @default("UPCOMING") // "UPCOMING" | "ACTIVE" | "COMPLETED"
+  createdById         String
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  createdBy User        @relation("EventCreator", fields: [createdById], references: [id])
+  entries   PathEntry[]
+
+  @@index([status])
+}
+
+model Devotee {
+  id               String   @id @default(cuid())
+  phone            String   @unique
+  fullName         String
+  gender           String   // "MALE" | "FEMALE" | "OTHER"
+  age              Int?
+  cityVillage      String
+  naamDikshaStatus String   // "TAKEN" | "NOT_TAKEN" | "FIRST_MANTRA" | "SATNAAM" | "SARNAAM"
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  entries PathEntry[]
+}
+
+model PathEntry {
+  id                   String    @id @default(cuid())
+  eventId              String
+  ashramId             String
+  devoteeId            String
+  slotIndex            Int
+  slotStartTime        DateTime
+  slotEndTime          DateTime
+  turnNumber           Int       @default(1)
+  lifetimeTurnNumber   Int       @default(1)
+  isRepeat             Boolean   @default(false)
+  status               String    @default("SCHEDULED") // "SCHEDULED" | "ARRIVED" | "COMPLETED" | "MISSED"
+  actualArrivalTime    DateTime?
+  actualCompletionTime DateTime?
+  remarks              String?
+  createdById          String
+  updatedById          String
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  event     PathEvent @relation(fields: [eventId], references: [id])
+  ashram    Ashram    @relation(fields: [ashramId], references: [id])
+  devotee   Devotee   @relation(fields: [devoteeId], references: [id])
+  createdBy User      @relation("EntryCreator", fields: [createdById], references: [id])
+  updatedBy User      @relation("EntryUpdater", fields: [updatedById], references: [id])
+
+  @@index([eventId, ashramId, slotIndex])
+  @@index([devoteeId, eventId])
+  @@index([ashramId, status])
+  @@index([createdById])
+}
